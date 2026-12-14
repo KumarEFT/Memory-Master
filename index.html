@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7657e8">
+<title>Memory Master – Match & Win!</title>
+<style>
+:root{--ink:#29234a;--purple:#7657e8;--pink:#ff6fae;--blue:#66c9ee;--yellow:#ffd66b;--card:#fff;--bg1:#f8efff;--bg2:#e9f8ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:radial-gradient(circle at 10% 5%,#fff 0 8%,transparent 32%),linear-gradient(145deg,var(--bg1),var(--bg2));padding:18px 14px 30px}
+.wrap{max-width:520px;margin:auto}.top{text-align:center;margin:8px 0 16px}.logo{font-size:clamp(29px,8vw,42px);font-weight:950;letter-spacing:-1.8px;color:var(--purple);text-shadow:2px 3px 0 #fff}.tag{font-weight:700;color:#756d91;margin-top:2px}
+.panel{background:#ffffffd9;border:2px solid #fff;border-radius:24px;padding:14px;box-shadow:0 10px 28px #6451a51a}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.stat{background:#f4f0ff;border-radius:16px;text-align:center;padding:9px 4px}.stat small{display:block;color:#82799f;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.7px}.stat strong{font-size:22px}
+.controls{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px 0 14px}.controls label{font-size:13px;font-weight:800}.controls select{border:2px solid #e5defd;border-radius:12px;padding:9px;background:#fff;color:var(--ink);font:inherit;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;perspective:900px}
+.tile{border:0;padding:0;background:transparent;aspect-ratio:1/1;cursor:pointer;position:relative;transform-style:preserve-3d;transition:transform .35s;min-width:0}
+.tile .face{position:absolute;inset:0;border-radius:17px;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;box-shadow:0 4px 0 #d8cafa; font-size:clamp(27px,8vw,42px)}
+.back{background:linear-gradient(145deg,#8d70f2,#6548d6);color:white;font-size:clamp(24px,7vw,34px);font-weight:900}.front{background:#fff;border:2px solid #eee8ff;transform:rotateY(180deg)}
+.tile.flipped{transform:rotateY(180deg)}.tile.matched .front{background:#e6fff2;border-color:#8fe1b6;box-shadow:0 4px 0 #b5edcf}.tile:disabled{cursor:default}
+.actions{display:flex;gap:9px;margin-top:14px}.btn{border:0;border-radius:14px;padding:12px 16px;font:inherit;font-weight:850;cursor:pointer}.primary{background:linear-gradient(110deg,var(--purple),#9c6ef2);color:white;flex:1;box-shadow:0 4px 0 #583db7}.soft{background:#fff;color:var(--purple);border:2px solid #e8e0ff}
+.message{text-align:center;font-weight:800;min-height:27px;margin:12px 0 0;color:#6955b5}.note{text-align:center;color:#82799f;font-size:12px;margin:13px 4px 0}
+.overlay{position:fixed;inset:0;background:#29234ab8;display:none;align-items:center;justify-content:center;padding:22px;z-index:5}.overlay.show{display:flex}.modal{max-width:360px;width:100%;background:#fff;border-radius:26px;padding:25px;text-align:center;box-shadow:0 20px 70px #16102c55}.modal .emoji{font-size:54px}.modal h2{margin:8px 0;color:var(--purple)}.modal p{color:#71698a;line-height:1.45}
+@media(max-width:360px){body{padding:12px 9px}.grid{gap:7px}.tile .face{border-radius:13px}.panel{padding:10px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top"><div class="logo">🧠 MEMORY MASTER</div><div class="tag">Flip • Match • Beat Your Best!</div></header>
+  <section class="panel">
+    <div class="stats">
+      <div class="stat"><small>Time</small><strong id="time">60</strong></div>
+      <div class="stat"><small>Moves</small><strong id="moves">0</strong></div>
+      <div class="stat"><small>Score</small><strong id="score">0</strong></div>
+    </div>
+    <div class="controls">
+      <label for="level">Level</label>
+      <select id="level"><option value="6">Easy · 6 pairs</option><option value="8">Medium · 8 pairs</option><option value="10">Hard · 10 pairs</option></select>
+      <button class="btn soft" id="sound" type="button" aria-pressed="true">🔊 Sound on</button>
+    </div>
+    <div class="grid" id="grid" aria-label="Memory cards"></div>
+    <div class="message" id="message" aria-live="polite">Find all the matching pairs!</div>
+    <div class="actions">
+      <button class="btn primary" id="restart" type="button">↻ New game</button>
+      <button class="btn soft" id="how" type="button">How to play</button>
+    </div>
+  </section>
+  <p class="note">Your best score is saved on this device. Have fun! 🌈</p>
+</main>
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+ <div class="modal"><div class="emoji" id="modalEmoji">🎉</div><h2 id="modalTitle">Amazing!</h2><p id="modalText"></p><button class="btn primary" id="again" type="button">Play again</button></div>
+</div>
+<script>
+(() => {
+ const faces=['🍓','🍋','🍉','🍇','🍍','🥝','🐼','🦊','🐸','🐵'];
+ const grid=document.getElementById('grid'), timeEl=document.getElementById('time'), movesEl=document.getElementById('moves'), scoreEl=document.getElementById('score'), msg=document.getElementById('message');
+ const level=document.getElementById('level'), overlay=document.getElementById('overlay');
+ let deck=[],first=null,lock=false,moves=0,score=0,seconds=60,timer=null,started=false,sound=true,matched=0;
+ const bestKey='memoryMasterBest_v1';
+ function tone(freq=520,duration=.08){if(!sound)return;try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.frequency.value=freq;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.06,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+duration);o.start();o.stop(c.currentTime+duration);o.onended=()=>c.close()}catch(e){}}
+ function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+ function update(){timeEl.textContent=seconds;movesEl.textContent=moves;scoreEl.textContent=score}
+ function startClock(){if(started)return;started=true;timer=setInterval(()=>{seconds--;update();if(seconds<=0){clearInterval(timer);finish(false)}},1000)}
+ function newGame(){clearInterval(timer);let pairs=Number(level.value);deck=shuffle([...faces.slice(0,pairs),...faces.slice(0,pairs)]);first=null;lock=false;moves=0;score=0;seconds=60+(pairs-6)*10;started=false;matched=0;update();msg.textContent='Find all the matching pairs!';overlay.classList.remove('show');grid.innerHTML='';grid.style.gridTemplateColumns='repeat(4,minmax(0,1fr))';deck.forEach((emoji,i)=>{const b=document.createElement('button');b.className='tile';b.type='button';b.setAttribute('aria-label','Hidden card '+(i+1));b.innerHTML='<span class="face back">?</span><span class="face front">'+emoji+'</span>';b.addEventListener('click',()=>flip(b,emoji));grid.appendChild(b)})}
+ function flip(btn,emoji){if(lock||btn.classList.contains('flipped')||btn.classList.contains('matched'))return;startClock();btn.classList.add('flipped');btn.setAttribute('aria-label',emoji);tone(620,.06);if(!first){first={btn,emoji};return}moves++;if(first.emoji===emoji){btn.classList.add('matched');first.btn.classList.add('matched');btn.disabled=true;first.btn.disabled=true;first=null;matched+=2;score+=100;msg.textContent='✨ Match! Great memory!';tone(880,.12);update();if(matched===deck.length){clearInterval(timer);score+=seconds*5;update();finish(true)}}
+ else{score=Math.max(0,score-10);msg.textContent='Not a match — try again!';lock=true;const prev=first;first=null;update();setTimeout(()=>{btn.classList.remove('flipped');prev.btn.classList.remove('flipped');btn.setAttribute('aria-label','Hidden card');prev.btn.setAttribute('aria-label','Hidden card');lock=false},850)}}
+ function finish(won){const best=Number(localStorage.getItem(bestKey)||0);if(won&&score>best)localStorage.setItem(bestKey,String(score));document.getElementById('modalEmoji').textContent=won?'🏆':'⏰';document.getElementById('modalTitle').textContent=won?'You are a Memory Master!':'Time is up!';document.getElementById('modalText').textContent=won?`You matched every pair in ${moves} moves. Your score: ${score}. Best score: ${Math.max(best,score)}.`:`You scored ${score}. You matched ${matched/2} of ${deck.length/2} pairs. Try again and beat your score!`;overlay.classList.add('show');tone(won?980:240,.2)}
+ document.getElementById('restart').addEventListener('click',newGame);document.getElementById('again').addEventListener('click',newGame);level.addEventListener('change',newGame);
+ document.getElementById('sound').addEventListener('click',e=>{sound=!sound;e.currentTarget.textContent=sound?'🔊 Sound on':'🔇 Sound off';e.currentTarget.setAttribute('aria-pressed',String(sound));if(sound)tone()});
+ document.getElementById('how').addEventListener('click',()=>{document.getElementById('modalEmoji').textContent='💡';document.getElementById('modalTitle').textContent='How to play';document.getElementById('modalText').textContent='Tap two cards to turn them over. If the pictures match, they stay open. Find every pair before the timer reaches zero. Each match earns 100 points; wrong guesses cost 10.';overlay.classList.add('show')});
+ newGame();
+})();
+</script>
+</body>
+</html>
